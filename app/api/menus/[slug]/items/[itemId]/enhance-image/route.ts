@@ -6,7 +6,7 @@ import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { enhanceDishImage } from '@/lib/ai/dish-image'
 import { buildEnhancePrompt } from '@/lib/ai/dish-image-prompts'
-import { keyForMenuItemImage, uploadBuffer } from '@/lib/storage/r2'
+import { isOrgStorageUrl, keyForMenuItemImage, uploadBuffer } from '@/lib/storage/r2'
 import {
   spendCredits,
   refundCreditSpend,
@@ -105,11 +105,16 @@ export async function POST(request: Request, { params }: RouteContext) {
   if (!item.imageUrl) {
     return NextResponse.json({ error: t('menus.noPhotoToEnhance') }, { status: 400 })
   }
+  // Only ever fetch from our own storage. The stored URL is user-influenced,
+  // so an unchecked fetch here would be a server-side request forgery sink.
+  if (!isOrgStorageUrl(item.imageUrl, access.organizationId)) {
+    return NextResponse.json({ error: t('menus.imageUrlInvalid') }, { status: 400 })
+  }
 
   let reservation: SpendResult | undefined
   try {
     // Download the current photo from R2 and base64-encode for Gemini.
-    const sourceRes = await fetch(item.imageUrl)
+    const sourceRes = await fetch(item.imageUrl, { redirect: 'error' })
     if (!sourceRes.ok) {
       return NextResponse.json(
         { error: t('menus.sourceImageFetchFailed', { status: sourceRes.status }) },

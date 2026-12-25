@@ -21,6 +21,7 @@ import { socialUrl } from '@/lib/socials'
 import { MenuAnalyticsBootstrap } from '@/components/menu/MenuAnalyticsBootstrap'
 import { TrackedExternalLink } from '@/components/menu/TrackedExternalLink'
 import { SITE_URL } from '@/lib/site'
+import { serializeJsonLd } from '@/components/seo/JsonLd'
 
 interface PageProps {
   params: Promise<{ slug: string }>
@@ -256,7 +257,7 @@ export default async function PublicMenuPage({ params, searchParams }: PageProps
       {/* Structured data for search engines — Restaurant + Menu + MenuItem */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       {/* Telemetry: fires a `view` event on mount, once per page load. */}
       <MenuAnalyticsBootstrap menuSlug={slug} />

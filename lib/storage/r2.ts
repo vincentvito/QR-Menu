@@ -81,11 +81,13 @@ export async function uploadBuffer({
   body,
   contentType,
   cacheControl = 'public, max-age=31536000, immutable',
+  contentDisposition,
 }: {
   key: string
   body: Buffer
   contentType: string
   cacheControl?: string
+  contentDisposition?: string
 }): Promise<{ key: string; url: string }> {
   await client().send(
     new PutObjectCommand({
@@ -94,22 +96,50 @@ export async function uploadBuffer({
       Body: body,
       ContentType: contentType,
       CacheControl: cacheControl,
+      ContentDisposition: contentDisposition,
     }),
   )
   return { key, url: publicUrl(key) }
 }
 
-// Best-effort delete: turns a public URL back into its bucket key (only
-// when the URL is under our CLOUDFLARE_PUBLIC_URL base, i.e. we own it) and
-// removes the object. Safe to call with URLs we don't own — it no-ops.
-// Never throws — callers should `.catch` anyway if they want to log failures.
-export async function deleteByUrl(url: string): Promise<void> {
+// Turns a public URL back into its bucket key. Returns null unless the URL
+// is served from our CLOUDFLARE_PUBLIC_URL base *and* lives under the
+// `qtable/` prefix — the bucket is shared with sibling projects, so anything
+// else is not ours to touch. Parsing (rather than string-prefix matching)
+// normalizes `..` segments and rejects look-alike hosts.
+export function storageKeyFromUrl(url: string): string | null {
+  let base: URL
+  let parsed: URL
   try {
-    const base = requireEnv('CLOUDFLARE_PUBLIC_URL').replace(/\/+$/, '')
-    const prefix = `${base}/`
-    if (!url.startsWith(prefix)) return
-    const key = url.slice(prefix.length)
+    base = new URL(`${requireEnv('CLOUDFLARE_PUBLIC_URL').replace(/\/+$/, '')}/`)
+    parsed = new URL(url)
+  } catch {
+    return null
+  }
+  if (parsed.origin !== base.origin || parsed.search || parsed.hash) return null
+  if (!parsed.pathname.startsWith(base.pathname)) return null
+  const key = parsed.pathname.slice(base.pathname.length)
+  return key.startsWith(`${KEY_PREFIX}/`) ? key : null
+}
+
+// True when the URL points at an object stored under the given org's key
+// space. Used to validate client-supplied image URLs before we persist,
+// fetch, or delete them.
+export function isOrgStorageUrl(url: string, orgId: string): boolean {
+  const key = storageKeyFromUrl(url)
+  return key !== null && key.startsWith(`${KEY_PREFIX}/orgs/${orgId}/`)
+}
+
+// Best-effort delete: turns a public URL back into its bucket key and removes
+// the object. Safe to call with URLs we don't own — it no-ops. Pass `orgId`
+// whenever the URL came from a request so a caller can only ever delete
+// objects inside their own organization's key space.
+// Never throws — callers should `.catch` anyway if they want to log failures.
+export async function deleteByUrl(url: string, scope?: { orgId: string }): Promise<void> {
+  try {
+    const key = storageKeyFromUrl(url)
     if (!key) return
+    if (scope && !key.startsWith(`${KEY_PREFIX}/orgs/${scope.orgId}/`)) return
     await client().send(
       new DeleteObjectCommand({
         Bucket: requireEnv('CLOUDFLARE_BUCKET_NAME'),

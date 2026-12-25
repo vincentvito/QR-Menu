@@ -65,6 +65,6 @@ export async function POST(request: Request, { params }: RouteContext) {
     return NextResponse.json({ error: t('menus.imageUrlInvalid') }, { status: 400 })
   }
 
-  after(() => deleteByUrl(url!))
+  after(() => deleteByUrl(url!, { orgId: access.organizationId }))
   return NextResponse.json({ ok: true })
 }

@@ -1,8 +1,15 @@
+import { notFound } from 'next/navigation'
+import { getCachedSession } from '@/lib/auth'
 import { getPlatformStats, getSignupsByDay } from '@/lib/admin/stats'
 import { StatsGrid } from './StatsGrid'
 import { SignupsChart } from './SignupsChart'
 
 export default async function AdminOverviewPage() {
+  // Re-check here, not only in the layout: on client navigations Next can
+  // render a page segment without re-running its layout.
+  const session = await getCachedSession()
+  if (session?.user.role !== 'admin') notFound()
+
   const [stats, signups] = await Promise.all([getPlatformStats(), getSignupsByDay(30)])
 
   return (
