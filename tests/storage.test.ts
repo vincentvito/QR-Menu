@@ -28,6 +28,11 @@ test('org storage check rejects other tenants and path traversal', () => {
   assert.equal(isOrgStorageUrl(`${base}/org1/../org2/logo-ab.png`, 'org1'), false)
   assert.equal(isOrgStorageUrl(`${base}/org1/%2e%2e/org2/logo-ab.png`, 'org1'), false)
   assert.equal(isOrgStorageUrl(`${base}/org10/logo-ab.png`, 'org1'), false)
+  assert.equal(isOrgStorageUrl(`${base}/org1/..%2Forg2/logo-ab.png`, 'org1'), false)
+  assert.equal(
+    isOrgStorageUrl('https://u:p@files.example.test/qtable/orgs/org1/logo-ab.png', 'org1'),
+    false,
+  )
   assert.equal(
     isOrgStorageUrl('https://files.example.test/qtable/users/u1/logo.png', 'org1'),
     false,
@@ -44,6 +49,19 @@ test('image sniffing trusts bytes rather than the declared type', () => {
   assert.equal(
     sniffImageType(Buffer.from('<?xml version="1.0"?>\n<!-- logo -->\n<svg xmlns="x"></svg>')),
     'image/svg+xml',
+  )
+  // Illustrator exports carry a doctype with an internal entity subset.
+  assert.equal(
+    sniffImageType(
+      Buffer.from(
+        '<?xml version="1.0"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "x.dtd" [\n  <!ENTITY ns_extend "http://ns.adobe.com/Extensibility/1.0/">\n]>\n<svg xmlns="x"></svg>',
+      ),
+    ),
+    'image/svg+xml',
+  )
+  assert.equal(
+    sniffImageType(Buffer.from('<!DOCTYPE html [ <!ENTITY a "b"> ]><html><svg></svg></html>')),
+    null,
   )
   assert.equal(sniffImageType(Buffer.from('<html><script>alert(1)</script></html>')), null)
   assert.equal(sniffImageType(Buffer.from('')), null)

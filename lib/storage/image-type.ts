@@ -21,11 +21,12 @@ export function sniffImageType(buffer: Buffer): SniffedImageType | null {
     return 'image/webp'
   }
   // SVG is text: allow an optional BOM, XML declaration, comments and a
-  // doctype before the root element, but the root has to be <svg>.
+  // doctype (with or without an internal subset, as Illustrator writes) before
+  // the root element, but the root has to be <svg>.
   const head = buffer
     .toString('utf8', 0, Math.min(buffer.length, 4096))
     .replace(/^\uFEFF/, '')
-    .replace(/<\?xml[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[\s\S]*?>/gi, '')
+    .replace(/<\?xml[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[^[>]*(?:\[[\s\S]*?\])?\s*>/gi, '')
     .trimStart()
   if (/^<svg[\s>]/i.test(head)) return 'image/svg+xml'
   return null

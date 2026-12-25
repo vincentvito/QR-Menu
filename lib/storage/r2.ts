@@ -117,8 +117,12 @@ export function storageKeyFromUrl(url: string): string | null {
     return null
   }
   if (parsed.origin !== base.origin || parsed.search || parsed.hash) return null
+  if (parsed.username || parsed.password) return null
   if (!parsed.pathname.startsWith(base.pathname)) return null
   const key = parsed.pathname.slice(base.pathname.length)
+  // Keys we mint never contain escapes, so an encoded separator or dot
+  // segment is not one of ours.
+  if (/[%\\]|(?:^|\/)\.{1,2}(?:\/|$)/.test(key)) return null
   return key.startsWith(`${KEY_PREFIX}/`) ? key : null
 }
 
