@@ -5,7 +5,7 @@ import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { requireMenuAccess } from '@/lib/menus/get'
 import { isBadgeKey } from '@/lib/menus/badges'
-import { deleteByUrl } from '@/lib/storage/r2'
+import { deleteByUrl, isOrgStorageUrl } from '@/lib/storage/r2'
 import { canWriteRestaurant } from '@/lib/plans/subscription-access'
 import { translatedApiError } from '@/lib/api/errors'
 import type { DietaryTag } from '@/lib/ai/gemini'
@@ -171,6 +171,14 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       )
     }
 
+    // Dish photos are always objects we uploaded into this org's storage
+    // space. Accepting arbitrary URLs would let a caller point the server at
+    // any host (enhance-image fetches this URL) or at another tenant's
+    // object (replaced photos are deleted).
+    if (updates.imageUrl && !isOrgStorageUrl(updates.imageUrl, ownership.organizationId)) {
+      return NextResponse.json({ error: t('menus.imageUrlInvalid') }, { status: 400 })
+    }
+
     const [prev, item] =
       'imageUrl' in updates
         ? await prisma.$transaction([
@@ -199,7 +207,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     ) {
       // Run after the response so the deletion doesn't delay the user's
       // save, but survives serverless handler suspension (vs plain `void`).
-      after(() => deleteByUrl(previousImageUrl))
+      after(() => deleteByUrl(previousImageUrl, { orgId: ownership.organizationId }))
     }
 
     return NextResponse.json(item)
@@ -240,7 +248,7 @@ export async function DELETE(_request: Request, { params }: RouteContext) {
     })
     await prisma.menuItem.delete({ where: { id: itemId } })
     if (existing?.imageUrl) {
-      after(() => deleteByUrl(existing.imageUrl!))
+      after(() => deleteByUrl(existing.imageUrl!, { orgId: ownership.organizationId }))
     }
     return new NextResponse(null, { status: 204 })
   } catch (err) {

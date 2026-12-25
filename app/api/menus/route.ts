@@ -21,6 +21,8 @@ const ALLOWED_MIME = new Set([
 ])
 const MAX_TEXT_CHARS = 50_000
 const MAX_FILES = 3
+const MAX_FILE_BYTES = 10 * 1024 * 1024
+const MAX_TOTAL_FILE_BYTES = 20 * 1024 * 1024
 
 export async function POST(request: Request) {
   const t = await getTranslations('Api')
@@ -39,7 +41,7 @@ export async function POST(request: Request) {
 
   const activeRestaurantId = (session.session as { activeRestaurantId?: string | null })
     .activeRestaurantId
-  const restaurant = await getActiveRestaurant(organization.id, activeRestaurantId)
+  const restaurant = await getActiveRestaurant(organization.id, activeRestaurantId, session.user.id)
   if (!restaurant) {
     return NextResponse.json({ error: t('common.noActiveRestaurant') }, { status: 409 })
   }
@@ -83,6 +85,14 @@ export async function POST(request: Request) {
           { error: t('menus.tooManyFiles', { limit: MAX_FILES }) },
           { status: 400 },
         )
+      }
+
+      const totalFileBytes = rawFiles.reduce((total, rawFile) => total + rawFile.size, 0)
+      if (
+        rawFiles.some((rawFile) => rawFile.size > MAX_FILE_BYTES) ||
+        totalFileBytes > MAX_TOTAL_FILE_BYTES
+      ) {
+        return NextResponse.json({ error: t('menus.filesTooLarge') }, { status: 413 })
       }
 
       for (const rawFile of rawFiles) {

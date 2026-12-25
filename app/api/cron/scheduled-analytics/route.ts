@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto'
 import { getTranslations } from 'next-intl/server'
 import type { Locale } from '@/i18n/locales'
 import { defaultLocale, isLocale } from '@/i18n/locales'
@@ -123,7 +124,9 @@ async function deliver({
 
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET
-  if (!cronSecret || request.headers.get('authorization') !== `Bearer ${cronSecret}`) {
+  const supplied = Buffer.from(request.headers.get('authorization') ?? '')
+  const expected = Buffer.from(`Bearer ${cronSecret ?? ''}`)
+  if (!cronSecret || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

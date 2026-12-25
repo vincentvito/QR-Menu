@@ -31,7 +31,11 @@ function cleanUrl(value: unknown): string | undefined {
   const trimmed = value.trim()
   if (!trimmed) return undefined
   try {
-    return new URL(trimmed).toString()
+    const url = new URL(trimmed)
+    // Only web URLs — rejects javascript:, data:, file: and friends before
+    // they can be stored and later rendered as a link or image source.
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined
+    return url.toString()
   } catch {
     return undefined
   }

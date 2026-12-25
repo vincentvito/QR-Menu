@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { Search, X } from 'lucide-react'
 import { getCachedSession } from '@/lib/auth'
@@ -11,9 +12,11 @@ interface PageProps {
 }
 
 export default async function AdminUsersPage({ searchParams }: PageProps) {
-  // Layout already gated; this hits the per-request cache.
+  // Re-check here, not only in the layout: on client navigations Next can
+  // render a page segment without re-running its layout. Hits the
+  // per-request cache when the layout did run.
   const session = await getCachedSession()
-  if (!session) return null
+  if (session?.user.role !== 'admin') notFound()
 
   const { email: emailParam } = await searchParams
   const emailQuery = (emailParam ?? '').trim()

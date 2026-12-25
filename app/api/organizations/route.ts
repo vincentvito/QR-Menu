@@ -465,7 +465,7 @@ export async function PATCH(request: Request) {
 
   const newHeaderImage = restaurantUpdates.headerImage as string | null | undefined
   if (previousHeaderImage && previousHeaderImage !== newHeaderImage) {
-    after(() => deleteByUrl(previousHeaderImage))
+    after(() => deleteByUrl(previousHeaderImage, { orgId: org.id }))
   }
 
   revalidatePath('/dashboard', 'layout')

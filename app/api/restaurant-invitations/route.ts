@@ -13,6 +13,7 @@ import { canWriteDashboard } from '@/lib/plans/subscription-access'
 export const runtime = 'nodejs'
 
 const ALLOWED_ROLES = new Set(['manager', 'waiter'])
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const INVITE_TTL_MS = 14 * 24 * 60 * 60 * 1000 // 14 days
 
 // Owner/admin gate — only people who can manage the org may invite staff
@@ -79,7 +80,7 @@ export async function POST(request: Request) {
 
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
   const role = typeof body.role === 'string' ? body.role : 'waiter'
-  if (!email || !email.includes('@')) {
+  if (email.length > 254 || !EMAIL_RE.test(email)) {
     return NextResponse.json({ error: t('invitations.invalidEmail') }, { status: 400 })
   }
   if (!ALLOWED_ROLES.has(role)) {

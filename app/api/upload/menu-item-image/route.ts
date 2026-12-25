@@ -5,6 +5,7 @@ import { auth } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 import { extFromMimeType, keyForMenuItemImage, uploadBuffer } from '@/lib/storage/r2'
 import { canWriteRestaurant } from '@/lib/plans/subscription-access'
+import { sniffImageType } from '@/lib/storage/image-type'
 import { getTranslations } from 'next-intl/server'
 import { translatedApiError } from '@/lib/api/errors'
 
@@ -85,6 +86,13 @@ export async function POST(request: Request) {
   }
 
   const buffer = Buffer.from(await file.arrayBuffer())
+  // The declared type is client-controlled; make sure the bytes agree.
+  if (sniffImageType(buffer) !== file.type) {
+    return NextResponse.json(
+      { error: t('common.unsupportedFileType', { type: file.type || 'unknown' }) },
+      { status: 400 },
+    )
+  }
   const ext = extFromMimeType(file.type)
   const stamp = randomBytes(4).toString('hex')
   const key = keyForMenuItemImage(item.menu.organizationId, item.id, ext, stamp)
